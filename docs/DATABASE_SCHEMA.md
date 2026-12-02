@@ -31,4 +31,4 @@ In Supabase, open **SQL Editor**, create a new query, paste `supabase/migrations
 
 ## First school setup
 
-The migration `202612020002_school_onboarding_function.sql` adds a safe onboarding function. The first signed-in app user creates a school and becomes its owner in one database transaction. The owner can then invite another app user and assign the `admin` role.
+The migration `202612020002_school_onboarding_function.sql` adds a safe onboarding function. The first signed-in app user creates a school and becomes its owner in one database transaction. Additional administrators can be assigned by adding another signed-in app user to `school_memberships` with the `admin` role. The app does not yet include an invitation or membership-management screen.
