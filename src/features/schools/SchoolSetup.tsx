@@ -61,7 +61,7 @@ export default function SchoolSetup({ client, onCreated }: SchoolSetupProps) {
         <p className="eyebrow">FIRST STEP</p>
         <h1 id="school-setup-title">Set up your school</h1>
         <p className="auth-description">
-          The first account becomes the school owner. You can add a second administrator after setup.
+          The first account becomes the school owner. Owner invitations and additional administrator accounts will be added in a later step.
         </p>
 
         <form className="auth-form" onSubmit={handleSubmit}>
