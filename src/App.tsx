@@ -225,10 +225,10 @@ function SchoolWorkspace(props: { school: SchoolSummary; userEmail: string; onSi
           <span>More tools will be added step by step.</span>
         </div>
         <div className="profile">
-          <div className="avatar">AD</div>
+          <div className="avatar">{props.userEmail.slice(0, 2).toUpperCase() || "S"}</div>
           <div>
-            <strong>Admin user</strong>
-            <span>School administrator</span>
+            <strong>{props.userEmail || "School user"}</strong>
+            <span>{props.school.name} · {props.school.role}</span>
           </div>
           <button className="sign-out-button" onClick={props.onSignOut} type="button">Sign out</button>
         </div>
