@@ -175,7 +175,7 @@ create table public.class_notes (
   foreign key (school_id, class_id) references public.classes(school_id, id) on delete cascade,
   foreign key (school_id, subject_id) references public.subjects(school_id, id) on delete cascade,
   foreign key (school_id, academic_term_id) references public.academic_terms(school_id, id) on delete cascade,
-  foreign key (school_id, topic_id) references public.topics(school_id, id) on delete set null
+  foreign key (school_id, topic_id) references public.topics(school_id, id) on delete restrict
 );
 
 create table public.questions (
@@ -195,16 +195,18 @@ create table public.questions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (school_id, id),
-  check (jsonb_typeof(choices) = 'array'),
   check (
-    kind <> 'objective'
-    or jsonb_array_length(choices) >= 2
+    case
+      when jsonb_typeof(choices) = 'array'
+        then kind <> 'objective' or jsonb_array_length(choices) >= 2
+      else false
+    end
   ),
   foreign key (school_id, class_id) references public.classes(school_id, id) on delete cascade,
   foreign key (school_id, subject_id) references public.subjects(school_id, id) on delete cascade,
   foreign key (school_id, academic_term_id) references public.academic_terms(school_id, id) on delete cascade,
   foreign key (school_id, topic_id) references public.topics(school_id, id) on delete set null,
-  foreign key (school_id, source_note_id) references public.class_notes(school_id, id) on delete set null
+  foreign key (school_id, source_note_id) references public.class_notes(school_id, id) on delete restrict
 );
 
 create table public.exam_papers (
@@ -260,6 +262,19 @@ alter table public.questions enable row level security;
 alter table public.exam_papers enable row level security;
 alter table public.exam_paper_questions enable row level security;
 
+revoke all on
+  public.schools,
+  public.school_memberships,
+  public.classes,
+  public.subjects,
+  public.academic_terms,
+  public.topics,
+  public.class_notes,
+  public.questions,
+  public.exam_papers,
+  public.exam_paper_questions
+from anon, public;
+
 grant select, insert, update, delete on
   public.schools,
   public.school_memberships,
@@ -275,7 +290,10 @@ to authenticated;
 
 create policy "School members can view their school"
 on public.schools for select to authenticated
-using (public.is_school_member(id));
+using (
+  public.is_school_member(id)
+  or created_by = (select auth.uid())
+);
 
 create policy "Signed-in users can create a school"
 on public.schools for insert to authenticated
@@ -350,37 +368,61 @@ create policy "School members can view class notes"
 on public.class_notes for select to authenticated
 using (public.is_school_member(school_id));
 
-create policy "School editors can manage class notes"
-on public.class_notes for all to authenticated
-using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+create policy "School editors can upload class notes"
+on public.class_notes for insert to authenticated
 with check (
   public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[])
   and uploaded_by = (select auth.uid())
 );
 
+create policy "School editors can update class notes"
+on public.class_notes for update to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+with check (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
+
+create policy "School editors can delete class notes"
+on public.class_notes for delete to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
+
 create policy "School members can view questions"
 on public.questions for select to authenticated
 using (public.is_school_member(school_id));
 
-create policy "School editors can manage questions"
-on public.questions for all to authenticated
-using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+create policy "School editors can add questions"
+on public.questions for insert to authenticated
 with check (
   public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[])
   and created_by = (select auth.uid())
 );
+
+create policy "School editors can update questions"
+on public.questions for update to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+with check (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
+
+create policy "School editors can delete questions"
+on public.questions for delete to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
 
 create policy "School members can view exam papers"
 on public.exam_papers for select to authenticated
 using (public.is_school_member(school_id));
 
-create policy "School editors can manage exam papers"
-on public.exam_papers for all to authenticated
-using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+create policy "School editors can create exam papers"
+on public.exam_papers for insert to authenticated
 with check (
   public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[])
   and created_by = (select auth.uid())
 );
+
+create policy "School editors can update exam papers"
+on public.exam_papers for update to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]))
+with check (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
+
+create policy "School editors can delete exam papers"
+on public.exam_papers for delete to authenticated
+using (public.has_school_role(school_id, array['owner', 'admin', 'teacher']::public.school_role[]));
 
 create policy "School members can view exam paper questions"
 on public.exam_paper_questions for select to authenticated
