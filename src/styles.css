@@ -39,7 +39,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .profile strong, .profile span { display: block; }
 .profile strong { font-size: 11px; }
 .profile span { margin-top: 3px; color: var(--muted); font-size: 10px; }
-.sign-out-button { margin-left: auto; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: #718096; font-size: 10px; font-weight: 700; }\n.sign-out-button:hover { color: #c74c4c; background: #fff5f5; }
+.sign-out-button { margin-left: auto; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: #718096; font-size: 10px; font-weight: 700; }
+.sign-out-button:hover { color: #c74c4c; background: #fff5f5; }
 .main-content { min-height: 100vh; margin-left: 252px; }
 .topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 42px; border-bottom: 1px solid var(--line); background: #fff; }
 .breadcrumb { color: #9aa4b2; font-size: 12px; }
