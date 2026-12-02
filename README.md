@@ -12,8 +12,7 @@ The app connects to Supabase Auth. A signed-in user can create a school; the fir
 2. Clone this repository and open its folder.
 3. Run `npm install`.
 4. Copy `.env.example` to `.env.local`.
-5. In Supabase, open **Project Settings → API Keys** and copy the project URL and **publishable key** into `.env.local`.
-6. Run `npm run dev` and open the local address printed by Vite.
+5. Run `npm run dev` and open the local address printed by Vite. The checked-in `.env.example` already contains this project's URL and publishable key.
 
 Use these variable names in `.env.local`:
 
