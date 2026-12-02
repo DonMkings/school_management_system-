@@ -22,6 +22,7 @@ function App() {
   const [searchText, setSearchText] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("All subjects");
   const [showForm, setShowForm] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [notice, setNotice] = useState("");
 
   function saveQuestions(nextQuestions: Question[]) {
@@ -46,14 +47,26 @@ function App() {
     return matchesSearch && matchesSubject;
   });
 
-  function addQuestion(question: NewQuestion) {
-    const newQuestion: Question = {
-      ...question,
-      id: crypto.randomUUID(),
-    };
-    saveQuestions([newQuestion, ...questions]);
+  function saveQuestion(question: NewQuestion) {
+    if (editingQuestion) {
+      const updatedQuestions = questions.map((savedQuestion) =>
+        savedQuestion.id === editingQuestion.id
+          ? { ...question, id: editingQuestion.id }
+          : savedQuestion,
+      );
+      saveQuestions(updatedQuestions);
+      setNotice("Question updated in this browser.");
+    } else {
+      const newQuestion: Question = {
+        ...question,
+        id: crypto.randomUUID(),
+      };
+      saveQuestions([newQuestion, ...questions]);
+      setNotice("Question added to this browser.");
+    }
+
     setShowForm(false);
-    setNotice("Question added to this browser.");
+    setEditingQuestion(null);
     window.setTimeout(() => setNotice(""), 3000);
   }
 
@@ -121,9 +134,20 @@ function App() {
             notice={notice}
             onSearch={setSearchText}
             onSubjectChange={setSubjectFilter}
-            onAddClick={() => setShowForm(true)}
-            onCloseForm={() => setShowForm(false)}
-            onAddQuestion={addQuestion}
+            onAddClick={() => {
+              setEditingQuestion(null);
+              setShowForm(true);
+            }}
+            onCloseForm={() => {
+              setShowForm(false);
+              setEditingQuestion(null);
+            }}
+            onAddQuestion={saveQuestion}
+            onEditQuestion={(question) => {
+              setEditingQuestion(question);
+              setShowForm(true);
+            }}
+            editingQuestion={editingQuestion}
             onDelete={deleteQuestion}
           />
         ) : (
@@ -141,12 +165,14 @@ function QuestionBankPage(props: {
   subjectFilter: string;
   subjects: string[];
   showForm: boolean;
+  editingQuestion: Question | null;
   notice: string;
   onSearch: (value: string) => void;
   onSubjectChange: (value: string) => void;
   onAddClick: () => void;
   onCloseForm: () => void;
   onAddQuestion: (question: NewQuestion) => void;
+  onEditQuestion: (question: Question) => void;
   onDelete: (id: string) => void;
 }) {
   const objectiveCount = props.questions.filter((question) => question.kind === "Objective").length;
@@ -217,13 +243,22 @@ function QuestionBankPage(props: {
                     <p>{question.answer}</p>
                   </details>
                 </div>
-                <button
-                  className="delete-button"
-                  onClick={() => props.onDelete(question.id)}
-                  type="button"
-                  aria-label={`Delete question: ${question.prompt}`}
-                  title="Delete question"
-                >×</button>
+                <div className="row-actions">
+                  <button
+                    className="edit-button"
+                    onClick={() => props.onEditQuestion(question)}
+                    type="button"
+                    aria-label={`Edit question: ${question.prompt}`}
+                    title="Edit question"
+                  >Edit</button>
+                  <button
+                    className="delete-button"
+                    onClick={() => props.onDelete(question.id)}
+                    type="button"
+                    aria-label={`Delete question: ${question.prompt}`}
+                    title="Delete question"
+                  >×</button>
+                </div>
               </article>
             ))}
           </div>
@@ -238,7 +273,13 @@ function QuestionBankPage(props: {
 
       <p className="local-storage-note"><span>ⓘ</span> Prototype data is saved in this browser only. Shared school storage will be connected in a later step.</p>
       {props.notice && <div className="toast" role="status">{props.notice}</div>}
-      {props.showForm && <QuestionForm onCancel={props.onCloseForm} onSave={props.onAddQuestion} />}
+      {props.showForm && (
+        <QuestionForm
+          initialQuestion={props.editingQuestion}
+          onCancel={props.onCloseForm}
+          onSave={props.onAddQuestion}
+        />
+      )}
     </section>
   );
 }
@@ -253,7 +294,11 @@ function StatCard(props: { label: string; value: number; icon: string; tone: str
   );
 }
 
-function QuestionForm(props: { onCancel: () => void; onSave: (question: NewQuestion) => void }) {
+function QuestionForm(props: {
+  initialQuestion: Question | null;
+  onCancel: () => void;
+  onSave: (question: NewQuestion) => void;
+}) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -274,30 +319,30 @@ function QuestionForm(props: { onCancel: () => void; onSave: (question: NewQuest
     }}>
       <section className="modal" aria-labelledby="form-title" aria-modal="true" role="dialog">
         <div className="modal-heading">
-          <div><p className="eyebrow">QUESTION BANK</p><h2 id="form-title">Add a question</h2></div>
+          <div><p className="eyebrow">QUESTION BANK</p><h2 id="form-title">{props.initialQuestion ? "Edit question" : "Add a question"}</h2></div>
           <button className="close-button" onClick={props.onCancel} type="button" aria-label="Close">×</button>
         </div>
         <form onSubmit={handleSubmit}>
           <label className="form-field full-field">Question
-            <textarea autoFocus name="prompt" placeholder="Type the question here..." required rows={3} />
+            <textarea autoFocus name="prompt" defaultValue={props.initialQuestion?.prompt} placeholder="Type the question here..." required rows={3} />
           </label>
           <div className="form-grid">
-            <label className="form-field">Subject<input name="subject" placeholder="e.g. Basic Science" required /></label>
-            <label className="form-field">Class<input name="className" placeholder="e.g. Basic 4" required /></label>
+            <label className="form-field">Subject<input name="subject" defaultValue={props.initialQuestion?.subject} placeholder="e.g. Basic Science" required /></label>
+            <label className="form-field">Class<input name="className" defaultValue={props.initialQuestion?.className} placeholder="e.g. Basic 4" required /></label>
             <label className="form-field">Term
-              <select name="term"><option>First term</option><option>Second term</option><option>Third term</option></select>
+              <select name="term" defaultValue={props.initialQuestion?.term ?? "First term"}><option>First term</option><option>Second term</option><option>Third term</option></select>
             </label>
             <label className="form-field">Question type
-              <select name="kind"><option>Objective</option><option>Theory</option></select>
+              <select name="kind" defaultValue={props.initialQuestion?.kind ?? "Objective"}><option>Objective</option><option>Theory</option></select>
             </label>
-            <label className="form-field full-field">Topic<input name="topic" placeholder="e.g. Uses of soil" required /></label>
+            <label className="form-field full-field">Topic<input name="topic" defaultValue={props.initialQuestion?.topic} placeholder="e.g. Uses of soil" required /></label>
             <label className="form-field full-field">Answer or answer guide
-              <textarea name="answer" placeholder="Add the correct answer or marking guide..." required rows={2} />
+              <textarea name="answer" defaultValue={props.initialQuestion?.answer} placeholder="Add the correct answer or marking guide..." required rows={2} />
             </label>
           </div>
           <div className="modal-actions">
             <button className="secondary-button" onClick={props.onCancel} type="button">Cancel</button>
-            <button className="primary-button" type="submit">Save question</button>
+            <button className="primary-button" type="submit">{props.initialQuestion ? "Update question" : "Save question"}</button>
           </div>
         </form>
       </section>
@@ -305,7 +350,7 @@ function QuestionForm(props: { onCancel: () => void; onSave: (question: NewQuest
   );
 }
 
-function ComingSoonPage(props: { page: Page; onOpenQuestionBank: () => void }) {
+function ComingSoonPage(props: { page: Exclude<Page, "Question Bank">; onOpenQuestionBank: () => void }) {
   const descriptions: Record<Exclude<Page, "Question Bank">, string> = {
     Overview: "A quick view of school activity will appear here as records are connected.",
     Students: "Student profiles, guardian contacts, and class placement will be built in this section.",
