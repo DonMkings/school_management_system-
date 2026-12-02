@@ -205,7 +205,7 @@ create table public.questions (
   foreign key (school_id, class_id) references public.classes(school_id, id) on delete cascade,
   foreign key (school_id, subject_id) references public.subjects(school_id, id) on delete cascade,
   foreign key (school_id, academic_term_id) references public.academic_terms(school_id, id) on delete cascade,
-  foreign key (school_id, topic_id) references public.topics(school_id, id) on delete set null,
+  foreign key (school_id, topic_id) references public.topics(school_id, id) on delete restrict,
   foreign key (school_id, source_note_id) references public.class_notes(school_id, id) on delete restrict
 );
 
