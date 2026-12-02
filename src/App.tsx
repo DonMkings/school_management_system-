@@ -1,4 +1,9 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import AuthScreen from "./features/auth/AuthScreen";
+import SchoolSetup from "./features/schools/SchoolSetup";
+import { getUserSchool, type SchoolSummary } from "./features/schools/schoolService";
+import { supabase } from "./lib/supabase";
 import { sampleQuestions } from "./features/question-bank/questionBankData";
 import type { NewQuestion, Question } from "./types/question";
 
@@ -17,6 +22,121 @@ function readQuestions(): Question[] {
 }
 
 function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [school, setSchool] = useState<SchoolSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [statusMessage, setStatusMessage] = useState("");
+
+  useEffect(() => {
+    if (!supabase) {
+      setLoading(false);
+      return;
+    }
+
+    let alive = true;
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!alive) return;
+      setSession(nextSession);
+      setSchool(null);
+      setStatusMessage("");
+      setLoading(false);
+    });
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setStatusMessage(error.message);
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    return () => {
+      alive = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!supabase || !session?.user.id) {
+      setSchool(null);
+      return;
+    }
+
+    let alive = true;
+    setLoading(true);
+    void getUserSchool(supabase, session.user.id)
+      .then((nextSchool) => {
+        if (alive) {
+          setSchool(nextSchool);
+          setStatusMessage("");
+        }
+      })
+      .catch((error: unknown) => {
+        if (alive) setStatusMessage(error instanceof Error ? error.message : "Could not load your school.");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [session]);
+
+  if (!supabase) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card state-card">
+          <span className="brand-mark">S</span>
+          <p className="eyebrow">SETUP REQUIRED</p>
+          <h1>Connect your Supabase project</h1>
+          <p className="auth-description">Copy <code>.env.example</code> to <code>.env.local</code>, then add your project's URL and publishable key. Restart the dev server after saving.</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (loading && !session) {
+    return <main className="auth-page"><section className="auth-card state-card"><p className="eyebrow">SCHOOL WORKSPACE</p><h1>Loading your account...</h1></section></main>;
+  }
+
+  if (!session) {
+    return <AuthScreen client={supabase} />;
+  }
+
+  if (loading) {
+    return <main className="auth-page"><section className="auth-card state-card"><p className="eyebrow">SCHOOL WORKSPACE</p><h1>Loading your school...</h1></section></main>;
+  }
+
+  if (statusMessage) {
+    return (
+      <main className="auth-page">
+        <section className="auth-card state-card">
+          <p className="eyebrow">SCHOOL WORKSPACE</p>
+          <h1>We could not load your workspace</h1>
+          <p className="auth-message error" role="alert">{statusMessage}</p>
+          <div className="state-actions">
+            <button className="secondary-button" onClick={() => window.location.reload()} type="button">Try again</button>
+            <button className="primary-button" onClick={() => void supabase.auth.signOut()} type="button">Sign out</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (!school) {
+    return <SchoolSetup client={supabase} onCreated={setSchool} />;
+  }
+
+  return (
+    <SchoolWorkspace
+      school={school}
+      userEmail={session.user.email ?? ""}
+      onSignOut={() => void supabase.auth.signOut()}
+    />
+  );
+}
+
+function SchoolWorkspace(props: { school: SchoolSummary; userEmail: string; onSignOut: () => void }) {
   const [activePage, setActivePage] = useState<Page>("Question Bank");
   const [questions, setQuestions] = useState<Question[]>(readQuestions);
   const [searchText, setSearchText] = useState("");
@@ -110,13 +230,13 @@ function App() {
             <strong>Admin user</strong>
             <span>School administrator</span>
           </div>
-          <button className="more-button" type="button" aria-label="More account options">•••</button>
+          <button className="sign-out-button" onClick={props.onSignOut} type="button">Sign out</button>
         </div>
       </aside>
 
       <main className="main-content">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> {activePage}</div>
+          <div className="breadcrumb">{props.school.name} <span>/</span> {activePage}</div>
           <div className="topbar-actions">
             <span className="prototype-badge"><span /> Prototype</span>
             <button className="help-button" type="button" aria-label="Help">?</button>
