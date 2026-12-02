@@ -27,3 +27,8 @@ Two administrator accounts are supported by adding two users with the `admin` ro
 ## Apply the migration
 
 In Supabase, open **SQL Editor**, create a new query, paste `supabase/migrations/202612020001_initial_school_schema.sql`, and run it. The migration is also stored in this repository so changes remain documented with the app.
+
+
+## First school setup
+
+The migration `202612020002_school_onboarding_function.sql` adds a safe onboarding function. The first signed-in app user creates a school and becomes its owner in one database transaction. The owner can then invite another app user and assign the `admin` role.
